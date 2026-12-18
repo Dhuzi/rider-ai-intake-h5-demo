@@ -15,6 +15,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 
 from playwright.sync_api import sync_playwright
@@ -25,6 +26,8 @@ os.environ.pop("http_proxy", None)
 os.environ.pop("https_proxy", None)
 os.environ.pop("HTTP_PROXY", None)
 os.environ.pop("HTTPS_PROXY", None)
+os.environ.pop("ALL_PROXY", None)
+os.environ.pop("all_proxy", None)
 
 
 def free_port() -> int:
@@ -71,7 +74,51 @@ def main() -> int:
             except Exception:
                 time.sleep(0.1)
         else:
-            raise RuntimeError("server did not start")
+            proc.terminate()
+            try:
+                out = proc.communicate(timeout=2)[0]
+            except Exception:
+                out = b""
+            raise RuntimeError("server did not start: " + out.decode("utf-8", "replace")[:500])
+
+        # ---------- contract v1 mock endpoints (no browser) ----------
+        def call(method: str, path: str, body: dict | None = None):
+            data = json.dumps(body).encode("utf-8") if body is not None else None
+            req = urllib.request.Request(base + path, data=data, method=method, headers={"Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    return r.status, json.loads(r.read().decode("utf-8"))
+            except urllib.error.HTTPError as e:
+                return e.code, json.loads(e.read().decode("utf-8"))
+
+        st, d = call("POST", "/api/v1/chat/session", {"source_channel": "poster_contract"})
+        tok = d.get("session_token", "")
+        ok("contract: chat/session issues token", st == 201 and bool(tok))
+        st, d = call("POST", "/api/v1/consent", {"session_token": tok, "agreed": True, "version": "2026.12-v1"})
+        ok("contract: consent recorded", st == 200 and d.get("data", {}).get("consent", {}).get("agreed") is True)
+        answers = ["张三", "13800138000", "杭州市", "科技园站", "本周内", "有", "有"]
+        last = {}
+        for text in answers:
+            st, last = call("POST", "/api/v1/chat/message", {"session_token": tok, "text": text})
+        ok("contract: chat/message collects 7 fields", last.get("data", {}).get("done") is True and last.get("data", {}).get("collected") == 7)
+        st, d = call("GET", "/api/v1/stations/recommend")
+        ok("contract: stations/recommend sorted list", st == 200 and len(d.get("stations", [])) == 3 and d["stations"][0]["id"] == "st_keji")
+        slot1 = d["stations"][0]["slots"][0]["slot"]
+        slot2 = d["stations"][0]["slots"][1]["slot"]
+        st, d = call("POST", "/api/v1/appointments", {"session_token": tok, "station_id": "st_keji", "slot": slot1})
+        ap_id = d.get("data", {}).get("appointment", {}).get("id", "")
+        ok("contract: appointments POST", st == 201 and bool(ap_id))
+        st, d = call("PATCH", "/api/v1/appointments", {"session_token": tok, "id": ap_id, "slot": slot2})
+        ok("contract: appointments PATCH reschedule", st == 200 and d.get("data", {}).get("appointment", {}).get("slot") == slot2)
+        st, d = call("GET", f"/api/v1/appointments?session_token={tok}")
+        ok("contract: appointments GET", st == 200 and len(d.get("data", {}).get("appointments", [])) == 1)
+        st, d = call("GET", f"/api/v1/me/pii?session_token={tok}")
+        ok("contract: me/pii GET masked", st == 200 and d.get("data", {}).get("profile", {}).get("phone") == "138****8000")
+        st, d = call("PATCH", "/api/v1/me/pii", {"session_token": tok, "name": "王五"})
+        ok("contract: me/pii PATCH", st == 200 and d.get("data", {}).get("profile", {}).get("name") == "王五")
+        st, d = call("DELETE", "/api/v1/me/pii", {"session_token": tok})
+        st2, _ = call("GET", f"/api/v1/me/pii?session_token={tok}")
+        ok("contract: me/pii DELETE withdraws + deletes", st == 200 and d.get("data", {}).get("deleted") is True and st2 == 404)
 
         with sync_playwright() as pw:
             exe = chrome_path()

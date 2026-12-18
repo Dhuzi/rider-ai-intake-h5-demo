@@ -23,7 +23,7 @@ pip install playwright
 python tests/e2e.py
 ```
 
-脚本会自动启动 `server.js`、用本机 Chrome/Edge 跑完整流程，结果写入 `out/e2e.txt`。当前结果：**ALL PASS（33 项检查）**。测试覆盖：
+脚本会自动启动 `server.js`、用本机 Chrome/Edge 跑完整流程，结果写入 `out/e2e.txt`。当前结果：**ALL PASS（43 项检查，含契约 v1 mock 接口）**。测试覆盖：
 
 - 渠道入口（`source_channel`）→ 告知同意（未勾选不可开始）→ 7 项信息逐项收集（错误手机号被拒）→ 政策问答（带出处）→ 站点推荐（按距离）→ 选时段 → 预约 → 结果页
 - AI 身份标识在每一屏可见（固定顶栏）
@@ -46,7 +46,7 @@ python tests/e2e.py
 | 4) 个人信息自助四项可用；撤回授权后清空本地缓存与会话 | 「我的信息」页：查看 / 更正 / 下载 JSON / 撤回并删除；撤回后 `localStorage` 清空并回到入口 | 截图 `07`；E2E `me:*` / `withdraw:*` |
 | 5) 375 / 390 / 414 无错位；系统字体 150% 不溢出 | 流式布局 + rem + 可换行按钮 | E2E `layout*`；截图 `08`、`09` |
 | 6) 断网 10 秒恢复，会话与进度不丢失 | 每次作答写 localStorage；`online` 事件触发 `/api/me` 同步；断网横幅 | E2E `offline:*`、`reload:*` |
-| 7) 关键流程 E2E，一条命令全绿；附验证记录 | `python tests/e2e.py` → `out/e2e.txt` | 33 项 PASS |
+| 7) 关键流程 E2E，一条命令全绿；附验证记录 | `python tests/e2e.py` → `out/e2e.txt` | 43 项 PASS |
 
 ## 目录
 
@@ -57,6 +57,33 @@ tests/e2e.py           Playwright 冒烟测试（自动找本机 Chrome/Edge）
 out/e2e.txt            最近一次测试输出（ALL PASS）
 docs/screens/          9 张 390 宽截图（入口 / 同意 / 对话 / 政策 / 站点 / 结果 / 我的 / 375 宽 / 150% 字号）
 ```
+
+## 契约 v1 兼容 mock 接口（对齐 #1807 补充说明）
+
+除 H5 自用的 `/api/*` 外，`server.js` 同时提供任务补充说明中列出的契约 v1 兼容路径（全部 mock、同一会话数据模型）：
+
+| 模块 | 方法 & 路径 | 说明 |
+|---|---|---|
+| 任务 1 对话 | `POST /api/v1/chat/session` | 返回 `session_token` 与 `consent_version` |
+| 任务 1 对话 | `POST /api/v1/chat/message` | `{session_token, text}` → `{reply, collected, total, done, quick_replies}`；校验手机号/站点名等；7 项齐后写入档案 |
+| 任务 3 站点 | `GET /api/v1/stations/recommend` | 按距离排序，含在招人数、剩余时段 |
+| 任务 3 预约 | `GET/POST/PATCH /api/v1/appointments` | 查询 / 创建 / 改约（同一时段容量 3） |
+| 任务 5 同意 | `POST /api/v1/consent` | 记录 `agreed`、`version=2026.12-v1`、时间 |
+| 任务 5 自助 | `GET/PATCH/DELETE /api/v1/me/pii` | 查看（掩码）/ 更正 / 撤回并删除 |
+
+`tests/e2e.py` 直接调用上述接口并断言（10 项），共 **43 项 PASS**。
+
+### Docker 一键起（mock 服务 + H5）
+
+```bash
+docker compose up --build
+# 打开 http://localhost:4173/?source_channel=poster_A
+```
+
+### 交付边界补充
+
+- Taro 微信小程序源码：**原型阶段未含**（H5 必交已覆盖）；如甲方确认加分项需要，中标后在 H5 逻辑稳定后按同一契约补 Taro 版本。
+- `docker compose` 仅起 Node mock + H5 静态文件，不依赖数据库/缓存；正式接入时替换为甲方服务地址即可。
 
 ## 设计要点
 

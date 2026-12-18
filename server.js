@@ -112,6 +112,36 @@ function meView(sess) {
   };
 }
 
+/* ---- Contract v1 compatibility helpers (mock, for H5 integration) ---- */
+const CONTRACT_FIELD_KEYS = ['name', 'phone', 'city', 'stationId', 'availability', 'experience', 'ebike'];
+function sidFrom(body, url) {
+  return (body && (body.session_token || body.sessionId)) || (url && (url.searchParams.get('session_token') || url.searchParams.get('sessionId'))) || null;
+}
+function contractOptions(key) {
+  if (key === 'city') return ['杭州市', '上海市', '南京市'];
+  if (key === 'stationId') return SITES.map((s) => s.name);
+  if (key === 'availability') return ['本周内', '下周内', '下月内'];
+  if (key === 'experience') return ['有', '无'];
+  if (key === 'ebike') return ['有', '无，需要站点协助'];
+  return [];
+}
+function contractFieldLabel(key, value) {
+  if (key === 'stationId') { const s = SITES.find((x) => x.id === value); return s ? s.name : value; }
+  return value;
+}
+function parseContractAnswer(key, raw) {
+  const value = String(raw == null ? '' : raw).trim();
+  if (key === 'name') return value.length >= 2 && value.length <= 20 ? { value } : { error: '姓名需为 2–20 个字' };
+  if (key === 'phone') return /^1\d{10}$/.test(value) ? { value } : { error: '手机号格式不正确，请输入 11 位手机号' };
+  if (key === 'city') return ['杭州市', '上海市', '南京市'].includes(value) ? { value } : { error: '请选择：杭州市 / 上海市 / 南京市' };
+  if (key === 'stationId') {
+    const s = SITES.find((x) => x.id === value || x.name === value || x.name === value + '站' || value.includes(x.name) || x.name.startsWith(value));
+    return s ? { value: s.id } : { error: '请选择一个可预约站点：' + SITES.map((x) => x.name).join(' / ') };
+  }
+  const opts = contractOptions(key);
+  return opts.includes(value) ? { value } : { error: '请选择：' + opts.join(' / ') };
+}
+
 function serveStatic(req, res, pathname) {
   let rel = pathname === '/' ? '/index.html' : pathname;
   const file = path.join(PUBLIC_DIR, path.normalize(rel));
@@ -239,6 +269,108 @@ const server = http.createServer(async (req, res) => {
       if (sess.appointment) slotUsage.set(slotKey(sess.appointment.siteId, sess.appointment.slot), Math.max(0, (slotUsage.get(slotKey(sess.appointment.siteId, sess.appointment.slot)) || 1) - 1));
       sessions.delete(id); revoked.add(id);
       return json(res, 200, { ok: true, deleted: true, message: '已撤回授权并删除本会话数据' });
+    }
+    /* ================= Contract v1 compatibility mock endpoints ================= */
+    if (p === '/api/v1/chat/session' && m === 'POST') {
+      const body = await readBody(req);
+      const id = uid('sess');
+      const sess = { id, sourceChannel: String(body.source_channel || body.sourceChannel || 'direct').slice(0, 40), createdAt: now(), updatedAt: now(), consent: null, profile: null, appointment: null, chat: { answers: {} } };
+      sessions.set(id, sess);
+      return json(res, 201, { success: true, session_token: id, sessionId: id, consent_version: CONSENT_VERSION });
+    }
+    if (p === '/api/v1/consent' && m === 'POST') {
+      const body = await readBody(req);
+      const sess = getSession(sidFrom(body, url));
+      if (!sess) return json(res, 404, { success: false, error: 'session_not_found' });
+      if (body.agreed === true) {
+        if (body.version !== CONSENT_VERSION) return json(res, 400, { success: false, error: 'consent_version_mismatch' });
+        sess.consent = { agreed: true, version: CONSENT_VERSION, at: now() }; sess.updatedAt = now();
+        return json(res, 200, { success: true, data: { consent: sess.consent } });
+      }
+      sess.consent = { agreed: false, version: body.version || 'unknown', at: now() };
+      return json(res, 200, { success: true, data: { exited: true, hotline: HOTLINE, message: '已记录你的选择，未开始报名；可电话咨询。' } });
+    }
+    if (p === '/api/v1/chat/message' && m === 'POST') {
+      const body = await readBody(req);
+      const sess = getSession(sidFrom(body, url));
+      if (!sess) return json(res, 404, { success: false, error: 'session_not_found' });
+      if (!sess.consent || sess.consent.agreed !== true) return json(res, 403, { success: false, error: 'consent_required' });
+      if (!sess.chat) sess.chat = { answers: {} };
+      const answers = sess.chat.answers;
+      const key = CONTRACT_FIELD_KEYS.find((k) => !Object.prototype.hasOwnProperty.call(answers, k));
+      if (!key) return json(res, 200, { success: true, data: { reply: '7 项信息已收齐，下一步：选站点并预约面试。', collected: 7, total: 7, done: true, quick_replies: [] } });
+      const parsed = parseContractAnswer(key, body.text);
+      const collected = Object.keys(answers).length;
+      if (parsed.error) {
+        const prompt = FIELDS.find((f) => f.key === key).prompt;
+        return json(res, 200, { success: true, data: { reply: parsed.error + '。' + prompt, collected, total: 7, done: false, error: parsed.error, quick_replies: contractOptions(key) } });
+      }
+      answers[key] = parsed.value; sess.updatedAt = now();
+      const nextKey = CONTRACT_FIELD_KEYS.find((k) => !Object.prototype.hasOwnProperty.call(answers, k));
+      if (nextKey) {
+        const nextPrompt = FIELDS.find((f) => f.key === nextKey).prompt;
+        return json(res, 200, { success: true, data: { reply: '已记录' + FIELDS.find((f) => f.key === key).label + '：' + contractFieldLabel(key, parsed.value) + '。' + nextPrompt, collected: Object.keys(answers).length, total: 7, done: false, quick_replies: contractOptions(nextKey) } });
+      }
+      const valid = validProfile(answers);
+      if (valid.errs.length) return json(res, 422, { success: false, error: 'validation_failed', details: valid.errs });
+      sess.profile = valid.value;
+      return json(res, 200, { success: true, data: { reply: '7 项信息已收齐，下一步：选站点并预约面试。', collected: 7, total: 7, done: true, quick_replies: [], profile: publicProfile(sess.profile) } });
+    }
+    if (p === '/api/v1/stations/recommend' && m === 'GET') {
+      const stations = sitesView();
+      return json(res, 200, { success: true, stations, data: { stations } });
+    }
+    if (p === '/api/v1/appointments') {
+      const body = m === 'GET' ? {} : await readBody(req);
+      const sess = getSession(sidFrom(body, url));
+      if (!sess) return json(res, 404, { success: false, error: 'session_not_found' });
+      if (m === 'GET') return json(res, 200, { success: true, data: { appointments: sess.appointment ? [appointmentView(sess.appointment)] : [] } });
+      if (m === 'POST') {
+        if (!sess.profile) return json(res, 403, { success: false, error: 'profile_required' });
+        const siteId = body.siteId || body.station_id || body.stationId;
+        const s = SITES.find((x) => x.id === siteId || x.name === siteId);
+        if (!s || !s.slots.includes(body.slot)) return json(res, 422, { success: false, error: 'invalid_slot' });
+        if (sess.appointment) return json(res, 409, { success: false, error: 'already_booked', appointment: appointmentView(sess.appointment) });
+        if (slotRemaining(s.id, body.slot) <= 0) return json(res, 409, { success: false, error: 'slot_full' });
+        slotUsage.set(slotKey(s.id, body.slot), (slotUsage.get(slotKey(s.id, body.slot)) || 0) + 1);
+        sess.appointment = { id: uid('apt'), siteId: s.id, slot: body.slot, status: 'booked', createdAt: now() }; sess.updatedAt = now();
+        return json(res, 201, { success: true, data: { appointment: appointmentView(sess.appointment) } });
+      }
+      if (m === 'PATCH') {
+        if (!sess.appointment || (body.id && body.id !== sess.appointment.id)) return json(res, 404, { success: false, error: 'appointment_not_found' });
+        const s = SITES.find((x) => x.id === sess.appointment.siteId);
+        if (!s || !s.slots.includes(body.slot)) return json(res, 422, { success: false, error: 'invalid_slot' });
+        if (body.slot !== sess.appointment.slot) {
+          if (slotRemaining(s.id, body.slot) <= 0) return json(res, 409, { success: false, error: 'slot_full' });
+          slotUsage.set(slotKey(s.id, sess.appointment.slot), Math.max(0, (slotUsage.get(slotKey(s.id, sess.appointment.slot)) || 1) - 1));
+          slotUsage.set(slotKey(s.id, body.slot), (slotUsage.get(slotKey(s.id, body.slot)) || 0) + 1);
+          sess.appointment.slot = body.slot;
+        }
+        sess.updatedAt = now();
+        return json(res, 200, { success: true, data: { appointment: appointmentView(sess.appointment) } });
+      }
+      return json(res, 405, { success: false, error: 'method_not_allowed' });
+    }
+    if (p === '/api/v1/me/pii') {
+      const body = m === 'GET' ? {} : await readBody(req);
+      const sess = getSession(sidFrom(body, url));
+      if (!sess) return json(res, 404, { success: false, error: 'session_not_found' });
+      if (m === 'GET') return json(res, 200, { success: true, data: { profile: publicProfile(sess.profile), consent: sess.consent } });
+      if (m === 'PATCH') {
+        if (!sess.profile) return json(res, 400, { success: false, error: 'profile_missing' });
+        const merged = { ...sess.profile, ...body, sessionId: sess.id };
+        delete merged.session_token;
+        const valid = validProfile(merged);
+        if (valid.errs.length) return json(res, 422, { success: false, error: 'validation_failed', details: valid.errs });
+        sess.profile = valid.value; sess.updatedAt = now();
+        return json(res, 200, { success: true, data: { profile: publicProfile(sess.profile) } });
+      }
+      if (m === 'DELETE') {
+        if (sess.appointment) slotUsage.set(slotKey(sess.appointment.siteId, sess.appointment.slot), Math.max(0, (slotUsage.get(slotKey(sess.appointment.siteId, sess.appointment.slot)) || 1) - 1));
+        sessions.delete(sess.id); revoked.add(sess.id);
+        return json(res, 200, { success: true, data: { deleted: true, message: '已撤回授权并删除本会话数据' } });
+      }
+      return json(res, 405, { success: false, error: 'method_not_allowed' });
     }
     if (p.startsWith('/api/')) return json(res, 404, { error: 'not_found' });
     return serveStatic(req, res, p);

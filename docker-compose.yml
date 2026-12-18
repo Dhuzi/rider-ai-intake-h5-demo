@@ -1,0 +1,7 @@
+services:
+  h5-mock:
+    build: .
+    ports:
+      - "4173:4173"
+    environment:
+      - PORT=4173

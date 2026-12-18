@@ -1,3 +1,13 @@
+PASS contract: chat/session issues token
+PASS contract: consent recorded
+PASS contract: chat/message collects 7 fields
+PASS contract: stations/recommend sorted list
+PASS contract: appointments POST
+PASS contract: appointments PATCH reschedule
+PASS contract: appointments GET
+PASS contract: me/pii GET masked
+PASS contract: me/pii PATCH
+PASS contract: me/pii DELETE withdraws + deletes
 PASS entry: AI badge visible
 PASS entry: source_channel captured
 PASS consent: badge visible on consent
