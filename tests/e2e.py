@@ -96,6 +96,7 @@ def main() -> int:
             page.click('[data-testid="btn-agree"]')
             page.wait_for_selector('[data-testid="view-chat"].active')
             ok("consent: moved to chat", page.locator('[data-testid="progress-text"]').inner_text().strip() == "已收集 0/7")
+            ok("chat: AI badge visible", page.locator('[data-testid="ai-badge"]').is_visible())
 
             # field 1 name
             page.fill('[data-testid="chat-input"]', "张三")
@@ -117,9 +118,9 @@ def main() -> int:
             page.locator("#policy-chips .chip", has_text="健康证").click()
             ok("policy: answer card has source tag", page.locator('[data-testid="policy-source"]').is_visible() and "出处：" in page.locator('[data-testid="policy-source"]').inner_text())
 
-            # offline for 2s then online — progress must persist
+            # offline for 10s then online — progress must persist
             ctx.set_offline(True)
-            page.wait_for_timeout(1500)
+            page.wait_for_timeout(10000)
             ok("offline: banner visible", page.locator('[data-testid="offline-banner"]').is_visible())
             ctx.set_offline(False)
             page.wait_for_timeout(1200)
@@ -139,18 +140,21 @@ def main() -> int:
 
             page.click('[data-testid="btn-to-sites"]')
             page.wait_for_selector('[data-testid="view-sites"].active')
+            ok("sites: AI badge visible", page.locator('[data-testid="ai-badge"]').is_visible())
             page.click('[data-testid="site-card-st_keji"]')
             page.locator('[data-testid="slot-btn"]').first.click()
             page.wait_for_selector('[data-testid="btn-book"]:not([disabled])')
             ok("sites: book button enabled", page.locator('[data-testid="btn-book"]').is_enabled())
             page.click('[data-testid="btn-book"]')
             page.wait_for_selector('[data-testid="view-result"].active')
+            ok("result: AI badge visible", page.locator('[data-testid="ai-badge"]').is_visible())
             rc = page.locator('[data-testid="result-card"]').inner_text()
             ok("result: site + slot shown", "科技园站" in rc and "已预约" in rc)
 
             # me page: view / edit / export / withdraw
             page.click('[data-testid="btn-me"]')
             page.wait_for_selector('[data-testid="view-me"].active')
+            ok("me: AI badge visible", page.locator('[data-testid="ai-badge"]').is_visible())
             mc = page.locator('[data-testid="me-content"]').inner_text()
             ok("me: masked phone shown", "138****8000" in mc and "张三" in mc)
             page.click('[data-testid="btn-edit"]')

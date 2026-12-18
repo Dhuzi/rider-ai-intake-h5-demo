@@ -4,6 +4,7 @@ PASS consent: badge visible on consent
 PASS consent: agree button disabled before check
 PASS consent: agree button enabled after check
 PASS consent: moved to chat
+PASS chat: AI badge visible
 PASS chat: progress 1/7 after name
 PASS chat: invalid phone rejected
 PASS chat: progress 2/7 after phone
@@ -13,8 +14,11 @@ PASS offline: banner visible
 PASS offline: banner hidden after reconnect
 PASS offline: progress kept at 3/7
 PASS chat: 7/7 progress
+PASS sites: AI badge visible
 PASS sites: book button enabled
+PASS result: AI badge visible
 PASS result: site + slot shown
+PASS me: AI badge visible
 PASS me: masked phone shown
 PASS me: edit saved
 PASS me: export downloads json
