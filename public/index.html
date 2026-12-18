@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>骑手报名助手 · AI 信息收集 H5（原型）</title>
+<style>
+  :root{
+    --bg:#ecefe9; --card:#ffffff; --ink:#16211f; --ink2:#465552; --muted:#7b8884;
+    --line:#dde4dd; --brand:#fc6a1b; --brand-d:#d64f05; --brand-soft:#fff1e8;
+    --teal:#1f5c5a; --teal-soft:#e4f1ef; --warn:#b45309; --ok:#1f7a4d;
+  }
+  *{box-sizing:border-box;}
+  html{font-size:100%;-webkit-text-size-adjust:100%;}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;line-height:1.6;}
+  button,input{font:inherit;}
+  button{cursor:pointer;}
+  .shell{max-width:30rem;margin:0 auto;min-height:100vh;background:var(--bg);padding-bottom:2rem;}
+  .topbar{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);padding:.55rem .8rem;display:flex;flex-wrap:wrap;gap:.35rem .6rem;align-items:center;}
+  .brand{font-weight:800;font-size:1rem;color:var(--ink);white-space:nowrap;}
+  .ai-badge{font-size:.72rem;line-height:1.45;color:var(--teal);background:var(--teal-soft);border-radius:.5rem;padding:.18rem .5rem;flex:1 1 11rem;}
+  .human-btn{border:1px solid var(--brand);color:var(--brand-d);background:#fff;border-radius:999px;padding:.25rem .7rem;font-size:.8rem;white-space:nowrap;}
+  .offline{display:none;background:#fff7e6;color:#8a5a00;border-bottom:1px solid #f0d9a8;padding:.45rem .8rem;font-size:.8rem;}
+  .offline.show{display:block;}
+  main{padding:.8rem .8rem 0;}
+  .view{display:none;}
+  .view.active{display:block;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:1rem;margin-bottom:.8rem;box-shadow:0 10px 24px -22px rgba(20,40,35,.45);}
+  h1{font-size:1.45rem;line-height:1.35;margin:.2rem 0 .4rem;}
+  h2{font-size:1.1rem;margin:0 0 .5rem;}
+  p{margin:0 0 .6rem;color:var(--ink2);font-size:.92rem;}
+  .muted{color:var(--muted);font-size:.8rem;}
+  .hero{background:linear-gradient(150deg,#173f3d,#225b57);color:#f4faf8;border:0;}
+  .hero h1{color:#fff;}
+  .hero p{color:#cfe3df;}
+  .kpis{display:flex;flex-wrap:wrap;gap:.5rem;margin:.7rem 0 .2rem;}
+  .kpi{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:.7rem;padding:.45rem .6rem;font-size:.78rem;color:#e8f4f1;}
+  .btn{display:block;width:100%;border:0;border-radius:.85rem;padding:.85rem 1rem;font-size:1rem;font-weight:700;text-align:center;margin-top:.55rem;}
+  .btn.primary{background:var(--brand);color:#fff;}
+  .btn.primary:disabled{background:#f3c8ae;cursor:not-allowed;}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line);}
+  .btn.danger{background:#fff;color:#b42318;border:1px solid #f0c9c5;}
+  .btn.small{padding:.5rem .7rem;font-size:.85rem;margin-top:.35rem;}
+  .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;}
+  .btn-row .btn{margin-top:0;}
+  .check-row{display:flex;gap:.5rem;align-items:flex-start;background:var(--brand-soft);border:1px solid #ffd8c2;border-radius:.8rem;padding:.7rem;margin:.7rem 0;font-size:.88rem;color:var(--ink);}
+  .check-row input{margin-top:.28rem;width:1.1rem;height:1.1rem;flex:0 0 auto;}
+  .notice-list{margin:.2rem 0 .6rem;padding-left:1.1rem;font-size:.86rem;color:var(--ink2);}
+  .notice-list li{margin-bottom:.2rem;}
+  .pill{display:inline-block;font-size:.72rem;padding:.08rem .5rem;border-radius:999px;background:var(--teal-soft);color:var(--teal);margin-right:.3rem;}
+  .progress-wrap{height:.45rem;background:#e8ede7;border-radius:999px;overflow:hidden;margin:.2rem 0 .5rem;}
+  .progress-bar{height:100%;width:0;background:linear-gradient(90deg,#fc6a1b,#ff9a5c);transition:width .25s;}
+  .chat-log{display:flex;flex-direction:column;gap:.5rem;margin:.4rem 0 .6rem;max-height:50vh;overflow:auto;padding-right:.1rem;}
+  .bubble{max-width:90%;padding:.55rem .75rem;border-radius:.9rem;font-size:.9rem;line-height:1.55;word-break:break-word;overflow-wrap:anywhere;}
+  .bubble.ai{background:var(--teal-soft);color:var(--ink);align-self:flex-start;border-bottom-left-radius:.25rem;}
+  .bubble.user{background:var(--brand);color:#fff;align-self:flex-end;border-bottom-right-radius:.25rem;}
+  .bubble.sys{background:#fff;border:1px dashed var(--line);color:var(--ink2);align-self:stretch;max-width:100%;font-size:.82rem;}
+  .chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.3rem 0 .5rem;}
+  .chip{border:1px solid #f3b792;background:#fff;color:var(--brand-d);border-radius:999px;padding:.4rem .75rem;font-size:.86rem;}
+  .chip.plain{border-color:var(--line);color:var(--ink2);}
+  .input-row{display:flex;gap:.45rem;align-items:center;margin-top:.3rem;}
+  .input-row input[type=text],.input-row input[type=tel]{flex:1;min-width:0;border:1px solid var(--line);border-radius:.75rem;padding:.65rem .75rem;font-size:1rem;background:#fff;color:var(--ink);}
+  .icon-btn{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:.75rem;padding:.55rem .65rem;font-size:.85rem;color:var(--ink2);white-space:nowrap;}
+  .site{border:1px solid var(--line);border-radius:.85rem;padding:.7rem;margin-bottom:.55rem;background:#fff;}
+  .site.sel{border-color:var(--brand);box-shadow:0 0 0 2px #ffe2d1 inset;background:#fffaf6;}
+  .site-top{display:flex;justify-content:space-between;gap:.5rem;align-items:baseline;flex-wrap:wrap;}
+  .site-name{font-weight:700;font-size:.98rem;}
+  .site-meta{font-size:.8rem;color:var(--ink2);margin-top:.15rem;}
+  .slot-grid{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.35rem;}
+  .slot{border:1px solid var(--line);border-radius:.6rem;background:#fff;padding:.35rem .55rem;font-size:.8rem;color:var(--ink2);}
+  .slot.sel{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .slot:disabled{opacity:.45;}
+  .r-card{background:var(--brand-soft);border:1px solid #ffd8c2;border-radius:.85rem;padding:.8rem;margin:.5rem 0;}
+  .r-card b{display:block;font-size:1rem;}
+  .kv{display:flex;justify-content:space-between;gap:.8rem;padding:.42rem 0;border-bottom:1px solid var(--line);font-size:.88rem;}
+  .kv:last-child{border-bottom:0;}
+  .kv span:first-child{color:var(--muted);flex:0 0 auto;}
+  .kv span:last-child{text-align:right;word-break:break-word;overflow-wrap:anywhere;}
+  .form-field{margin-bottom:.6rem;}
+  .form-field label{display:block;font-size:.82rem;color:var(--ink2);margin-bottom:.2rem;}
+  .form-field input,.form-field select{width:100%;border:1px solid var(--line);border-radius:.7rem;padding:.6rem .7rem;font-size:1rem;background:#fff;color:var(--ink);}
+  .policy-card{border:1px solid var(--line);border-radius:.75rem;padding:.65rem .75rem;margin-top:.5rem;background:#fff;}
+  .policy-card .q{font-weight:700;font-size:.88rem;margin-bottom:.2rem;}
+  .policy-card .a{font-size:.86rem;color:var(--ink2);}
+  .policy-card .src{display:inline-block;margin-top:.4rem;font-size:.72rem;color:var(--teal);background:var(--teal-soft);border-radius:.4rem;padding:.1rem .4rem;}
+  .toast{position:fixed;left:50%;bottom:1.4rem;transform:translateX(-50%) translateY(1rem);background:rgba(22,33,31,.94);color:#fff;padding:.55rem .9rem;border-radius:.7rem;font-size:.86rem;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:88vw;text-align:center;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .modal{position:fixed;inset:0;background:rgba(12,20,18,.45);display:none;align-items:flex-end;justify-content:center;z-index:50;padding:.8rem;}
+  .modal.show{display:flex;}
+  .modal-card{background:#fff;border-radius:1.1rem 1.1rem .9rem .9rem;padding:1rem;width:100%;max-width:28rem;}
+  .modal-card h2{margin-bottom:.4rem;}
+  .hidden{display:none !important;}
+  .fine{font-size:.74rem;color:var(--muted);margin-top:.4rem;}
+  @media (min-width:34rem){ .shell{padding-top:1rem;} .topbar{border-radius:.9rem .9rem 0 0;border-left:1px solid var(--line);border-right:1px solid var(--line);} main{padding:1rem 1rem 0;} }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="topbar">
+    <span class="brand">骑手报名助手</span>
+    <span class="ai-badge" data-testid="ai-badge">AI 身份标识：本服务由 AI 提供 · 可随时转人工</span>
+    <button class="human-btn" id="btn-human" data-testid="btn-human" type="button">转人工</button>
+  </div>
+  <div class="offline" id="offline-banner" data-testid="offline-banner">网络已断开：进度已保存在本机，恢复后会自动同步。</div>
+  <main>
+    <!-- 入口 -->
+    <section class="view active" id="view-entry" data-testid="view-entry">
+      <div class="card hero">
+        <h1>骑手报名，3 分钟搞定</h1>
+        <p>AI 招聘助手会带你完成报名、问清政策、预约到站面试。每一步都能转人工。</p>
+        <div class="kpis">
+          <span class="kpi">只需 7 项信息</span>
+          <span class="kpi">不收取任何押金</span>
+          <span class="kpi">可随时撤回授权</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2>报名前你需要知道</h2>
+        <ul class="notice-list">
+          <li>本服务由 AI 提供，每一屏都有 AI 标识；可随时点右上角「转人工」。</li>
+          <li>仅收集报名必需的 7 项信息，不收集无关隐私。</li>
+          <li>面试录用始终由人确认；AI 只做信息收集与政策问答。</li>
+        </ul>
+        <p class="muted" id="entry-source"></p>
+        <button class="btn primary" id="btn-start" data-testid="btn-start" type="button">开始报名</button>
+        <p class="fine">点击开始即进入告知同意页；不同意可直接电话咨询。</p>
+      </div>
+    </section>
+
+    <!-- 告知同意 -->
+    <section class="view" id="view-consent" data-testid="view-consent">
+      <div class="card">
+        <h2>告知同意</h2>
+        <p>在开始前，请花 30 秒了解我们如何收集和使用你的信息。</p>
+        <ul class="notice-list">
+          <li><b>会收集：</b>姓名、手机号、意向城市、意向站点、可到岗时间、配送经验、是否有电动车。</li>
+          <li><b>不收集：</b>身份证号、银行卡号、精确位置、通讯录等与报名无关的信息。</li>
+          <li><b>用途：</b>仅用于本次骑手报名、站点推荐与面试预约，不向第三方出售。</li>
+          <li><b>保存期限：</b>未录用信息默认保存 90 天；撤回授权后立即删除。</li>
+          <li><b>你的权利：</b>可查看、更正、下载副本、撤回授权并删除，或随时联系人工。</li>
+        </ul>
+        <div class="check-row">
+          <input type="checkbox" id="consent-check" data-testid="consent-check">
+          <label for="consent-check">我已阅读并同意《个人信息处理告知》，同意本服务由 AI 协助收集上述信息。</label>
+        </div>
+        <p class="muted">告知版本：<span id="consent-version"></span></p>
+        <button class="btn primary" id="btn-agree" data-testid="btn-agree" type="button" disabled>同意并开始</button>
+        <button class="btn ghost" id="btn-decline" data-testid="btn-decline" type="button">不同意，电话咨询</button>
+        <p class="fine">未勾选同意无法开始报名；这个按钮在勾选前始终不可用。</p>
+      </div>
+    </section>
+
+    <!-- 对话收集 7 项 -->
+    <section class="view" id="view-chat" data-testid="view-chat">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap;">
+          <h2 style="margin:0;">AI 报名助手</h2>
+          <span class="muted" data-testid="progress-text" id="progress-text">已收集 0/7</span>
+        </div>
+        <div class="progress-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+        <div class="chat-log" id="chat-log" data-testid="chat-log"></div>
+        <div class="chips" id="quick-replies" data-testid="quick-replies"></div>
+        <div class="input-row" id="chat-input-row">
+          <input type="text" id="chat-input" data-testid="chat-input" placeholder="输入你的回答…" autocomplete="off">
+          <button class="icon-btn" id="btn-voice" data-testid="btn-voice" type="button">语音</button>
+          <button class="btn primary" id="btn-send" data-testid="btn-send" type="button" style="width:auto;margin:0;padding:.55rem .85rem;">发送</button>
+        </div>
+        <div class="btn-row" style="margin-top:.55rem;">
+          <button class="btn ghost small" id="btn-policy" data-testid="btn-policy" type="button">问政策（带出处）</button>
+          <button class="btn ghost small" id="btn-human-2" type="button">转人工</button>
+        </div>
+        <div id="policy-panel" class="hidden" data-testid="policy-panel" style="margin-top:.5rem;">
+          <p class="muted" style="margin-bottom:.3rem;">点一个问题，查看政策回答（每条都带出处）：</p>
+          <div class="chips" id="policy-chips"></div>
+          <div id="policy-result"></div>
+        </div>
+        <button class="btn primary hidden" id="btn-to-sites" data-testid="btn-to-sites" type="button">选站点并预约面试</button>
+      </div>
+    </section>
+
+    <!-- 站点与时段 -->
+    <section class="view" id="view-sites" data-testid="view-sites">
+      <div class="card">
+        <h2 id="sites-title">选择意向站点</h2>
+        <p id="sites-hint">按距离排序；先选站点，再选可预约时段。</p>
+        <div id="sites-list"></div>
+        <div id="slots-area"></div>
+        <button class="btn primary" id="btn-book" data-testid="btn-book" type="button" disabled>预约面试</button>
+        <button class="btn ghost small" id="btn-back-chat" type="button">返回上一步</button>
+      </div>
+    </section>
+
+    <!-- 预约结果 -->
+    <section class="view" id="view-result" data-testid="view-result">
+      <div class="card">
+        <h2>预约成功</h2>
+        <div class="r-card" id="result-card" data-testid="result-card"></div>
+        <div class="btn-row">
+          <button class="btn primary small" id="btn-nav" type="button">导航去站点</button>
+          <button class="btn ghost small" id="btn-call" type="button">拨打站长虚拟号</button>
+        </div>
+        <div class="btn-row" style="margin-top:.55rem;">
+          <button class="btn ghost small" id="btn-notice" type="button">到站须知</button>
+          <button class="btn ghost small" id="btn-reschedule" data-testid="btn-reschedule" type="button">改约</button>
+        </div>
+        <button class="btn ghost small" id="btn-cancel" data-testid="btn-cancel" type="button">取消预约</button>
+        <button class="btn ghost small" id="btn-me" data-testid="btn-me" type="button">我的信息（查看 / 更正 / 下载 / 撤回）</button>
+      </div>
+    </section>
+
+    <!-- 个人信息自助 -->
+    <section class="view" id="view-me" data-testid="view-me">
+      <div class="card">
+        <h2>我的信息</h2>
+        <div id="me-content" data-testid="me-content"></div>
+        <div class="btn-row" style="margin-top:.6rem;">
+          <button class="btn ghost small" id="btn-edit" data-testid="btn-edit" type="button">更正信息</button>
+          <button class="btn ghost small" id="btn-export" data-testid="btn-export" type="button">下载信息副本</button>
+        </div>
+        <form id="edit-form" class="hidden" data-testid="edit-form" style="margin-top:.6rem;">
+          <div class="form-field"><label for="edit-name">姓名</label><input id="edit-name" type="text"></div>
+          <div class="form-field"><label for="edit-phone">手机号</label><input id="edit-phone" type="tel"></div>
+          <div class="form-field"><label for="edit-avail">可到岗时间</label>
+            <select id="edit-avail"><option>本周内</option><option>下周内</option><option>下月内</option></select>
+          </div>
+          <div class="form-field"><label for="edit-exp">配送经验</label>
+            <select id="edit-exp"><option>有</option><option>无</option></select>
+          </div>
+          <div class="form-field"><label for="edit-ebike">电动车</label>
+            <select id="edit-ebike"><option>有</option><option>无，需要站点协助</option></select>
+          </div>
+          <button class="btn primary small" id="btn-save-edit" data-testid="btn-save-edit" type="submit">保存更正</button>
+        </form>
+        <button class="btn danger" id="btn-withdraw" data-testid="btn-withdraw" type="button">撤回授权并删除我的信息</button>
+        <button class="btn ghost small" id="btn-back-result" type="button">返回预约结果</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 人工弹窗 -->
+<div class="modal" id="modal" data-testid="modal">
+  <div class="modal-card">
+    <h2 id="modal-title">转人工</h2>
+    <p id="modal-body"></p>
+    <button class="btn primary" id="modal-close" type="button">知道了</button>
+  </div>
+</div>
+<div class="toast" id="toast" data-testid="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+  const LS_KEY = 'rider_intake_v1';
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const VIEWS = ['entry','consent','chat','sites','result','me'];
+
+  function loadState(){
+    try { return JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch(e){ return null; }
+  }
+  function saveState(){
+    try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch(e){}
+  }
+  function blankState(){
+    return { sessionId:null, view:'entry', answers:{}, siteId:null, slot:null, mode:'book', consent:null, profile:null, appointment:null };
+  }
+  let state = blankState();
+  let boot = null;
+  let policyLoaded = false;
+
+  function toast(msg, ms){
+    const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms || 2200);
+  }
+  function modal(title, body){
+    $('#modal-title').textContent = title;
+    $('#modal-body').textContent = body;
+    $('#modal').classList.add('show');
+  }
+  function closeModal(){ $('#modal').classList.remove('show'); }
+  function openHuman(){
+    const hotline = (boot && boot.hotline) || '400-000-1234';
+    modal('转人工', '人工服务热线：' + hotline + '（演示号码，工作时间 8:00–22:00）。你也可以直接前往意向站点前台，说明“线上预约”。');
+  }
+  function show(view){
+    if (!VIEWS.includes(view)) view = 'entry';
+    state.view = view; saveState();
+    $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
+    window.scrollTo(0, 0);
+  }
+  function setSourceText(){
+    const src = state.sourceChannel || new URLSearchParams(location.search).get('source_channel') || 'direct';
+    $('#entry-source').textContent = '渠道来源：' + src + '（会随报名记录一并提交）';
+  }
+
+  async function api(path, opts){
+    const res = await fetch(path, Object.assign({headers:{'Content-Type':'application/json'}}, opts || {}));
+    let data = {};
+    try { data = await res.json(); } catch(e){}
+    if (!res.ok) { const err = new Error(data.error || ('HTTP ' + res.status)); err.data = data; err.status = res.status; throw err; }
+    return data;
+  }
+
+  // ---------- boot ----------
+  async function init(){
+    const saved = loadState();
+    if (saved) state = Object.assign(blankState(), saved);
+    if (!state.sourceChannel) state.sourceChannel = new URLSearchParams(location.search).get('source_channel') || 'direct';
+    boot = await api('/api/bootstrap');
+    $('#consent-version').textContent = boot.consentVersion;
+    setSourceText();
+    renderPolicyChips();
+    if (state.sessionId) {
+      try {
+        const me = await api('/api/me/' + encodeURIComponent(state.sessionId));
+        state.consent = me.consent; state.profile = me.profile; state.appointment = me.appointment;
+      } catch(e) {
+        if (e.status === 404) { state = blankState(); state.sourceChannel = new URLSearchParams(location.search).get('source_channel') || 'direct'; saveState(); }
+      }
+    }
+    // 决定落地页
+    if (!state.sessionId) show('entry');
+    else if (state.view === 'me' && state.profile) { show('me'); renderMe(); }
+    else if (!state.consent || !state.consent.agreed) { show('consent'); }
+    else if (!state.profile) { show('chat'); renderChat(); }
+    else if (state.view === 'sites') { show('sites'); await renderSites(); }
+    else if (state.appointment) { show('result'); renderResult(); }
+    else if (state.view === 'chat') { show('chat'); renderChat(); }
+    else { show('sites'); await renderSites(); }
+  }
+
+  // ---------- entry ----------
+  $('#btn-start').addEventListener('click', async () => {
+    try {
+      const data = await api('/api/session', {method:'POST', body: JSON.stringify({sourceChannel: state.sourceChannel})});
+      state = Object.assign(blankState(), {sessionId: data.sessionId, sourceChannel: state.sourceChannel, view:'consent'});
+      saveState(); show('consent');
+    } catch(e) { toast('创建会话失败，请重试'); }
+  });
+
+  // ---------- consent ----------
+  $('#consent-check').addEventListener('change', (e) => { $('#btn-agree').disabled = !e.target.checked; });
+  $('#btn-agree').addEventListener('click', async () => {
+    if (!$('#consent-check').checked) return;
+    try {
+      const data = await api('/api/consent', {method:'POST', body: JSON.stringify({sessionId: state.sessionId, agreed: true, version: boot.consentVersion})});
+      state.consent = data.consent; state.view = 'chat'; saveState(); show('chat'); renderChat();
+    } catch(e) { toast('提交失败，请稍后重试'); }
+  });
+  $('#btn-decline').addEventListener('click', async () => {
+    try { await api('/api/consent', {method:'POST', body: JSON.stringify({sessionId: state.sessionId, agreed:false, version: boot.consentVersion})}); } catch(e){}
+    modal('电话咨询', '你已选择不开始线上报名，我们不收集你的报名信息。电话咨询：' + boot.hotline + '（演示号码）。');
+  });
+
+  // ---------- chat ----------
+  const FIELD_KEYS = ['name','phone','city','stationId','availability','experience','ebike'];
+  function fieldDef(key){
+    const map = {
+      name:{label:'姓名', prompt:'先告诉我你的姓名，怎么称呼你？'},
+      phone:{label:'手机号', prompt:'方便接听面试通知的手机号是多少？', input:'tel'},
+      city:{label:'意向城市', prompt:'你想在哪个城市跑单？', options:['杭州市','上海市','南京市']},
+      stationId:{label:'意向站点', prompt:'想优先考虑哪个站点？', options:(boot.sites||[]).map(s => ({value:s.id, label:s.name + '（' + s.distanceKm + 'km）'}))},
+      availability:{label:'可到岗时间', prompt:'最快什么时候可以到岗？', options:['本周内','下周内','下月内']},
+      experience:{label:'配送经验', prompt:'之前有配送经验吗？', options:['有','无']},
+      ebike:{label:'电动车', prompt:'是否自备电动车？', options:['有','无，需要站点协助']}
+    };
+    return map[key];
+  }
+  function fieldLabel(key, value){
+    if (key === 'stationId') { const s = (boot.sites||[]).find(x => x.id === value); return s ? s.name : value; }
+    return value;
+  }
+  function addBubble(text, who){
+    const div = document.createElement('div');
+    div.className = 'bubble ' + who; div.textContent = text;
+    $('#chat-log').appendChild(div); $('#chat-log').scrollTop = $('#chat-log').scrollHeight;
+    return div;
+  }
+  function renderChat(){
+    const log = $('#chat-log'); log.innerHTML = '';
+    const quick = $('#quick-replies'); quick.innerHTML = '';
+    let stopped = false;
+    FIELD_KEYS.forEach((key) => {
+      if (stopped) return;
+      const def = fieldDef(key);
+      addBubble(def.prompt, 'ai');
+      if (Object.prototype.hasOwnProperty.call(state.answers, key)) {
+        addBubble(fieldLabel(key, state.answers[key]), 'user');
+      } else {
+        stopped = true;
+        if (key === 'city') addBubble('城市以站点所在城市为准，这份原型先固定杭州及周边；选一个即可。', 'sys');
+        if (def.options) {
+          def.options.forEach((opt) => {
+            const value = typeof opt === 'string' ? opt : opt.value;
+            const label = typeof opt === 'string' ? opt : opt.label;
+            const b = document.createElement('button'); b.type='button'; b.className='chip'; b.textContent = label;
+            b.setAttribute('data-value', value);
+            b.addEventListener('click', () => answer(value));
+            quick.appendChild(b);
+          });
+        }
+        const input = $('#chat-input');
+        input.placeholder = def.input === 'tel' ? '请输入 11 位手机号…' : '输入你的回答…';
+        input.value = '';
+        $('#chat-input-row').classList.toggle('hidden', !!def.options);
+      }
+    });
+    if (!stopped) {
+      const total = FIELD_KEYS.length;
+      addBubble('7 项信息都收到了：' + FIELD_KEYS.map(k => fieldLabel(k, state.answers[k])).join(' · '), 'sys');
+      $('#chat-input-row').classList.add('hidden');
+      $('#btn-to-sites').classList.remove('hidden');
+    } else {
+      $('#btn-to-sites').classList.add('hidden');
+    }
+    const done = Object.keys(state.answers).length;
+    $('#progress-text').textContent = '已收集 ' + done + '/7';
+    $('#progress-bar').style.width = Math.round(done / 7 * 100) + '%';
+  }
+  function validAnswer(key, value){
+    value = String(value || '').trim();
+    if (key === 'name') return value.length >= 2 && value.length <= 20 ? value : null;
+    if (key === 'phone') return /^1\d{10}$/.test(value) ? value : null;
+    const def = fieldDef(key);
+    if (def.options) {
+      const vals = def.options.map(o => typeof o === 'string' ? o : o.value);
+      return vals.includes(value) ? value : null;
+    }
+    return value || null;
+  }
+  async function answer(raw){
+    const idx = FIELD_KEYS.findIndex(k => !Object.prototype.hasOwnProperty.call(state.answers, k));
+    if (idx < 0) return;
+    const key = FIELD_KEYS[idx];
+    const value = validAnswer(key, raw);
+    if (value === null) {
+      toast(key === 'phone' ? '请输入正确的 11 位手机号' : (key === 'name' ? '姓名需为 2–20 个字' : '请从选项中选择'));
+      return;
+    }
+    state.answers[key] = value; saveState();
+    if (Object.keys(state.answers).length === 7) {
+      try {
+        const data = await api('/api/profile', {method:'POST', body: JSON.stringify(Object.assign({sessionId: state.sessionId}, state.answers))});
+        state.profile = data.profile; state.view = 'chat'; saveState();
+      } catch(e) { toast('提交失败：' + (e.data && e.data.details ? e.data.details.join('；') : e.message)); }
+    }
+    renderChat();
+  }
+  $('#btn-send').addEventListener('click', () => { const v = $('#chat-input').value; if (v.trim()) answer(v); });
+  $('#chat-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value; if (v.trim()) answer(v); } });
+  $('#btn-voice').addEventListener('click', () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { toast('当前浏览器不支持语音输入，已切换文字输入'); $('#chat-input').focus(); return; }
+    try {
+      const rec = new SR(); rec.lang = 'zh-CN'; rec.interimResults = false;
+      rec.onresult = (ev) => { const text = ev.results[0][0].transcript; $('#chat-input').value = text; toast('已识别：' + text); };
+      rec.onerror = () => toast('语音识别失败，请改用文字输入');
+      rec.start(); toast('正在听…');
+    } catch(e) { toast('语音输入不可用，请改用文字输入'); }
+  });
+  $('#btn-policy').addEventListener('click', () => {
+    const panel = $('#policy-panel'); panel.classList.toggle('hidden');
+  });
+  function renderPolicyChips(){
+    const wrap = $('#policy-chips'); if (!wrap) return; wrap.innerHTML = '';
+    (boot.policies || []).forEach((p) => {
+      const b = document.createElement('button'); b.type='button'; b.className='chip plain'; b.textContent = p.question;
+      b.addEventListener('click', () => {
+        $('#policy-result').innerHTML = '';
+        const card = document.createElement('div'); card.className = 'policy-card'; card.setAttribute('data-testid','policy-card');
+        const q = document.createElement('div'); q.className = 'q'; q.textContent = p.question;
+        const a = document.createElement('div'); a.className = 'a'; a.textContent = p.answer;
+        const src = document.createElement('span'); src.className = 'src'; src.setAttribute('data-testid','policy-source'); src.textContent = '出处：' + p.source;
+        const dis = document.createElement('div'); dis.className = 'fine'; dis.textContent = '以上回答基于政策库，具体以站点现场解释为准。';
+        card.appendChild(q); card.appendChild(a); card.appendChild(src); card.appendChild(dis);
+        $('#policy-result').appendChild(card);
+      });
+      wrap.appendChild(b);
+    });
+  }
+  $('#btn-to-sites').addEventListener('click', async () => { state.mode = 'book'; state.siteId = null; state.slot = null; saveState(); show('sites'); await renderSites(); });
+
+  // ---------- sites ----------
+  let sitesCache = [];
+  async function renderSites(){
+    const data = await api('/api/sites'); sitesCache = data.sites;
+    $('#sites-title').textContent = state.mode === 'reschedule' ? '改约面试时间' : '选择意向站点';
+    $('#sites-hint').textContent = state.mode === 'reschedule' ? '只能改到同一站点的其他可约时段。' : '按距离排序；先选站点，再选可预约时段。';
+    $('#btn-back-chat').classList.toggle('hidden', state.mode === 'reschedule');
+    const list = $('#sites-list'); list.innerHTML = '';
+    const reschedSite = state.mode === 'reschedule' && state.appointment ? state.appointment.siteId : null;
+    if (state.mode === 'reschedule' && !state.siteId) state.siteId = reschedSite;
+    sitesCache.forEach((s) => {
+      if (reschedSite && s.id !== reschedSite) return;
+      const el = document.createElement('div');
+      el.className = 'site' + (state.siteId === s.id ? ' sel' : '');
+      el.setAttribute('data-testid', 'site-card-' + s.id);
+      const top = document.createElement('div'); top.className = 'site-top';
+      const name = document.createElement('span'); name.className = 'site-name'; name.textContent = s.name;
+      const dist = document.createElement('span'); dist.className = 'site-meta'; dist.textContent = s.distanceKm + ' km';
+      top.appendChild(name); top.appendChild(dist);
+      const meta = document.createElement('div'); meta.className = 'site-meta';
+      meta.textContent = '在招 ' + s.hiring + ' 人 · 可约时段 ' + s.slots.length + ' 个 · ' + s.addr;
+      el.appendChild(top); el.appendChild(meta);
+      el.addEventListener('click', () => { state.siteId = s.id; state.slot = null; saveState(); renderSites(); });
+      list.appendChild(el);
+    });
+    const area = $('#slots-area'); area.innerHTML = '';
+    const site = sitesCache.find(s => s.id === state.siteId);
+    if (site) {
+      const h = document.createElement('p'); h.className = 'muted'; h.style.marginTop = '.6rem'; h.textContent = site.name + ' 可预约时段：';
+      area.appendChild(h);
+      const grid = document.createElement('div'); grid.className = 'slot-grid';
+      site.slots.forEach((sl) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'slot' + (state.slot === sl.slot ? ' sel' : ''); b.textContent = sl.slot + '（余 ' + sl.remaining + '）';
+        b.setAttribute('data-testid', 'slot-btn'); b.setAttribute('data-slot', sl.slot);
+        b.disabled = sl.remaining <= 0;
+        b.addEventListener('click', () => { state.slot = sl.slot; saveState(); renderSites(); });
+        grid.appendChild(b);
+      });
+      area.appendChild(grid);
+    }
+    $('#btn-book').disabled = !(state.siteId && state.slot);
+    $('#btn-book').textContent = state.mode === 'reschedule' ? '确认改约' : '预约面试';
+  }
+  $('#btn-book').addEventListener('click', async () => {
+    if (!state.siteId || !state.slot) return;
+    try {
+      if (state.mode === 'reschedule' && state.appointment) {
+        const data = await api('/api/appointments/' + encodeURIComponent(state.appointment.id), {method:'PATCH', body: JSON.stringify({slot: state.slot})});
+        state.appointment = data.appointment;
+      } else {
+        const data = await api('/api/appointments', {method:'POST', body: JSON.stringify({sessionId: state.sessionId, siteId: state.siteId, slot: state.slot})});
+        state.appointment = data.appointment;
+      }
+      state.mode = 'book'; saveState(); show('result'); renderResult(); toast('预约成功，请按时到站');
+    } catch(e) { toast('预约失败：' + (e.data && e.data.error === 'slot_full' ? '该时段已约满，请换一个' : e.message)); }
+  });
+  $('#btn-back-chat').addEventListener('click', () => { show('chat'); renderChat(); });
+
+  // ---------- result ----------
+  function renderResult(){
+    const a = state.appointment; const card = $('#result-card'); card.innerHTML = '';
+    if (!a) { card.textContent = '暂无预约'; return; }
+    const rows = [['预约编号', a.id], ['站点', a.siteName], ['地址', a.addr], ['面试时间', a.slot], ['状态', a.status === 'booked' ? '已预约（待面试）' : a.status]];
+    rows.forEach(([k, v]) => {
+      const d = document.createElement('div'); d.className = 'kv';
+      const x = document.createElement('span'); x.textContent = k; const y = document.createElement('span'); y.textContent = v;
+      d.appendChild(x); d.appendChild(y); card.appendChild(d);
+    });
+    const tip = document.createElement('p'); tip.className = 'fine'; tip.textContent = '请携带身份证原件；到站后在前台说明“线上预约”。录用结果由站长当面确认。';
+    card.appendChild(tip);
+  }
+  $('#btn-nav').addEventListener('click', () => toast('已打开地图导航（演示）：' + (state.appointment ? state.appointment.addr : '')));
+  $('#btn-call').addEventListener('click', () => toast('站长虚拟号：' + (state.appointment ? state.appointment.virtualPhone : '138****0001') + '（演示）'));
+  $('#btn-notice').addEventListener('click', () => modal('到站须知', '1. 带身份证原件；2. 提前 10 分钟到站；3. 到前台说明“线上预约”；4. 面试约 10 分钟；5. 不收取任何押金或费用。'));
+  $('#btn-reschedule').addEventListener('click', async () => { state.mode = 'reschedule'; state.siteId = state.appointment.siteId; state.slot = null; saveState(); show('sites'); await renderSites(); });
+  $('#btn-cancel').addEventListener('click', async () => {
+    if (!confirm('确认取消这次面试预约吗？')) return;
+    try { await api('/api/appointments/' + encodeURIComponent(state.appointment.id), {method:'DELETE'}); state.appointment = null; state.slot = null; state.siteId = null; saveState(); show('sites'); await renderSites(); toast('已取消预约'); }
+    catch(e) { toast('取消失败，请重试'); }
+  });
+  $('#btn-me').addEventListener('click', () => { show('me'); renderMe(); });
+
+  // ---------- me ----------
+  function renderMe(){
+    const wrap = $('#me-content'); wrap.innerHTML = '';
+    const p = state.profile || {}; const c = state.consent || {};
+    const site = (boot.sites || []).find(s => s.id === p.stationId);
+    const rows = [['姓名', p.name || '—'], ['手机号', p.phone || '—'], ['意向城市', p.city || '—'], ['意向站点', site ? site.name : (p.stationId || '—')], ['可到岗时间', p.availability || '—'], ['配送经验', p.experience || '—'], ['电动车', p.ebike || '—'], ['同意版本', c.version || '—'], ['同意时间', c.at ? new Date(c.at).toLocaleString('zh-CN') : '—']];
+    rows.forEach(([k, v]) => { const d = document.createElement('div'); d.className = 'kv'; const a = document.createElement('span'); a.textContent = k; const b = document.createElement('span'); b.textContent = v; d.appendChild(a); d.appendChild(b); wrap.appendChild(d); });
+    if (state.appointment) { const d = document.createElement('div'); d.className = 'kv'; const a = document.createElement('span'); a.textContent = '面试预约'; const b = document.createElement('span'); b.textContent = state.appointment.siteName + ' · ' + state.appointment.slot; d.appendChild(a); d.appendChild(b); wrap.appendChild(d); }
+    $('#btn-back-result').classList.toggle('hidden', !state.appointment);
+    $('#edit-form').classList.add('hidden');
+  }
+  $('#btn-edit').addEventListener('click', () => {
+    const p = state.profile || {};
+    $('#edit-name').value = p.name || ''; $('#edit-phone').value = ''; $('#edit-phone').placeholder = '输入新的 11 位手机号（留空则不修改）';
+    $('#edit-avail').value = p.availability || '本周内'; $('#edit-exp').value = p.experience || '有'; $('#edit-ebike').value = p.ebike || '有';
+    $('#edit-form').classList.remove('hidden');
+  });
+  $('#edit-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const payload = { name: $('#edit-name').value.trim(), availability: $('#edit-avail').value, experience: $('#edit-exp').value, ebike: $('#edit-ebike').value };
+    if ($('#edit-phone').value.trim()) payload.phone = $('#edit-phone').value.trim();
+    try {
+      const data = await api('/api/me/' + encodeURIComponent(state.sessionId), {method:'PATCH', body: JSON.stringify(payload)});
+      state.profile = data.profile; saveState(); renderMe(); toast('信息已更正');
+    } catch(err) { toast('更正失败：' + (err.data && err.data.details ? err.data.details.join('；') : err.message)); }
+  });
+  $('#btn-export').addEventListener('click', async () => {
+    try {
+      const data = await api('/api/me/' + encodeURIComponent(state.sessionId) + '/export');
+      const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'my-info-' + state.sessionId + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast('信息副本已下载（JSON）');
+    } catch(e) { toast('下载失败，请重试'); }
+  });
+  $('#btn-withdraw').addEventListener('click', async () => {
+    if (!confirm('确认撤回授权并删除你的全部报名信息吗？删除后无法恢复。')) return;
+    try {
+      await api('/api/me/' + encodeURIComponent(state.sessionId) + '/withdraw', {method:'POST', body:'{}'});
+      const src = state.sourceChannel; state = blankState(); state.sourceChannel = src;
+      localStorage.removeItem(LS_KEY); saveState(); show('entry'); setSourceText();
+      modal('已撤回授权', '你的报名信息、同意记录与预约已删除，本地缓存也已清空。');
+    } catch(e) { toast('撤回失败，请重试'); }
+  });
+  $('#btn-back-result').addEventListener('click', () => { if (state.appointment) { show('result'); renderResult(); } else { show('chat'); renderChat(); } });
+  $('#btn-back-result').classList.toggle('hidden', !state.appointment);
+
+  // ---------- modal / human ----------
+  $('#modal-close').addEventListener('click', closeModal);
+  $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
+  $('#btn-human').addEventListener('click', openHuman);
+  $('#btn-human-2').addEventListener('click', openHuman);
+
+  // ---------- offline / sync ----------
+  function setOffline(on){ $('#offline-banner').classList.toggle('show', on); }
+  window.addEventListener('offline', () => setOffline(true));
+  window.addEventListener('online', async () => {
+    setOffline(false);
+    try {
+      if (state.sessionId) {
+        const me = await api('/api/me/' + encodeURIComponent(state.sessionId));
+        state.consent = me.consent; state.profile = me.profile; state.appointment = me.appointment; saveState();
+      }
+      toast('网络已恢复，进度已同步');
+      if (state.view === 'chat') renderChat(); else if (state.view === 'result') renderResult(); else if (state.view === 'me') renderMe();
+    } catch(e) { /* session may have been deleted */ }
+  });
+
+  init().catch((e) => { console.error(e); toast('初始化失败，请刷新页面'); });
+  window.__riderReady = true;
+})();
+</script>
+</body>
+</html>

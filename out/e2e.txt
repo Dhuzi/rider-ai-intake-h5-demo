@@ -1,0 +1,31 @@
+PASS entry: AI badge visible
+PASS entry: source_channel captured
+PASS consent: badge visible on consent
+PASS consent: agree button disabled before check
+PASS consent: agree button enabled after check
+PASS consent: moved to chat
+PASS chat: progress 1/7 after name
+PASS chat: invalid phone rejected
+PASS chat: progress 2/7 after phone
+PASS chat: progress 3/7 after city
+PASS policy: answer card has source tag
+PASS offline: banner visible
+PASS offline: banner hidden after reconnect
+PASS offline: progress kept at 3/7
+PASS chat: 7/7 progress
+PASS sites: book button enabled
+PASS result: site + slot shown
+PASS me: masked phone shown
+PASS me: edit saved
+PASS me: export downloads json
+PASS layout 375px: no horizontal overflow — [375, 375]
+PASS layout 390px: no horizontal overflow — [390, 390]
+PASS layout 414px: no horizontal overflow — [414, 414]
+PASS layout 150% font: no horizontal overflow — [390, 390]
+PASS withdraw: back to entry
+PASS withdraw: modal shown
+PASS withdraw: local session cleared
+PASS no page errors
+PASS reload: resumes chat with 2/7
+
+RESULT: ALL PASS

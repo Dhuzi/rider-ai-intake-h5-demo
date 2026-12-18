@@ -1,0 +1,10 @@
+{
+  "name": "rider-ai-intake-h5-demo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bid prototype for ClawHunt #1807 — rider recruitment AI intake H5 (mock server, no third-party SDK)",
+  "scripts": {
+    "start": "node server.js",
+    "test": "python tests/e2e.py"
+  }
+}
